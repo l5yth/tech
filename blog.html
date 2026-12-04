@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-SPDX-FileCopyrightText: 2026 l5yth
+SPDX-FileCopyrightText: 2026-2027 l5yth
 SPDX-License-Identifier: Unlicense
 -->
 <html>
@@ -153,9 +153,12 @@ SPDX-License-Identifier: Unlicense
     #tag-cpp:target ~ .filters .f-cpp,
     #tag-diy:target ~ .filters .f-diy,
     #tag-energy:target ~ .filters .f-energy,
+    #tag-hyperswarm:target ~ .filters .f-hyperswarm,
     #tag-lego:target ~ .filters .f-lego,
     #tag-lora:target ~ .filters .f-lora,
     #tag-meshcore:target ~ .filters .f-meshcore,
+    #tag-p2p:target ~ .filters .f-p2p,
+    #tag-pear:target ~ .filters .f-pear,
     #tag-python:target ~ .filters .f-python,
     #tag-ruby:target ~ .filters .f-ruby,
     #tag-self-hosting:target ~ .filters .f-self-hosting,
@@ -185,9 +188,12 @@ SPDX-License-Identifier: Unlicense
     #tag-cpp:target ~ .entry:not(.t-cpp),
     #tag-diy:target ~ .entry:not(.t-diy),
     #tag-energy:target ~ .entry:not(.t-energy),
+    #tag-hyperswarm:target ~ .entry:not(.t-hyperswarm),
     #tag-lego:target ~ .entry:not(.t-lego),
     #tag-lora:target ~ .entry:not(.t-lora),
     #tag-meshcore:target ~ .entry:not(.t-meshcore),
+    #tag-p2p:target ~ .entry:not(.t-p2p),
+    #tag-pear:target ~ .entry:not(.t-pear),
     #tag-python:target ~ .entry:not(.t-python),
     #tag-ruby:target ~ .entry:not(.t-ruby),
     #tag-self-hosting:target ~ .entry:not(.t-self-hosting),
@@ -286,9 +292,12 @@ SPDX-License-Identifier: Unlicense
     <span id="tag-cpp" class="tag-anchor"></span>
     <span id="tag-diy" class="tag-anchor"></span>
     <span id="tag-energy" class="tag-anchor"></span>
+    <span id="tag-hyperswarm" class="tag-anchor"></span>
     <span id="tag-lego" class="tag-anchor"></span>
     <span id="tag-lora" class="tag-anchor"></span>
     <span id="tag-meshcore" class="tag-anchor"></span>
+    <span id="tag-p2p" class="tag-anchor"></span>
+    <span id="tag-pear" class="tag-anchor"></span>
     <span id="tag-python" class="tag-anchor"></span>
     <span id="tag-ruby" class="tag-anchor"></span>
     <span id="tag-self-hosting" class="tag-anchor"></span>
@@ -310,19 +319,34 @@ SPDX-License-Identifier: Unlicense
       <a class="f-cpp" href="#tag-cpp">#cpp</a>
       <a class="f-diy" href="#tag-diy">#diy</a>
       <a class="f-energy" href="#tag-energy">#energy</a>
+      <a class="f-hyperswarm" href="#tag-hyperswarm">#hyperswarm</a>
       <a class="f-lego" href="#tag-lego">#lego</a>
       <a class="f-lora" href="#tag-lora">#lora</a>
       <a class="f-meshcore" href="#tag-meshcore">#meshcore</a>
+      <a class="f-p2p" href="#tag-p2p">#p2p</a>
+      <a class="f-pear" href="#tag-pear">#pear</a>
       <a class="f-python" href="#tag-python">#python</a>
       <a class="f-ruby" href="#tag-ruby">#ruby</a>
       <a class="f-self-hosting" href="#tag-self-hosting">#self-hosting</a>
       <a class="f-shelly" href="#tag-shelly">#shelly</a>
       <a class="f-tui" href="#tag-tui">#tui</a>
     </div>
+    <div class="entry t-p2p t-pear t-hyperswarm">
+      <time>2026-12-04</time>
+      <div>
+        <a class="entry-title" href="./2026-12-pear-to-pear.html">pear-to-pear: measuring time to first peer on Hyperswarm</a> <span class="new">NEW!</span>
+        <div class="blurb">pear-to-pear is a small Pear app that measures how fast a cold Hyperswarm client finds its first peer and syncs a Hypercore from it. I ran 350 cold trials in four network setups, from a local testnet to a phone hotspot. This post lists the setup, the commands to reproduce it, and the numbers.</div>
+        <div class="tags">
+          <a href="#tag-p2p">#p2p</a>
+          <a href="#tag-pear">#pear</a>
+          <a href="#tag-hyperswarm">#hyperswarm</a>
+        </div>
+      </div>
+    </div>
     <div class="entry t-home-assistant t-fronius t-solar">
       <time>2026-11-19</time>
       <div>
-        <a class="entry-title" href="./2026-11-fronius-seasonal-reserve.html">Seasonal battery reserve on a Fronius GEN24 with Home Assistant</a> <span class="new">NEW!</span>
+        <a class="entry-title" href="./2026-11-fronius-seasonal-reserve.html">Seasonal battery reserve on a Fronius GEN24 with Home Assistant</a>
         <div class="blurb">This article describes a Home Assistant automation that sets the minimum battery reserve of a Fronius GEN24 inverter by month. The method uses local Modbus TCP and the core Fronius integration. It requires neither a cloud service nor a custom integration.</div>
         <div class="tags">
           <a href="#tag-home-assistant">#home-assistant</a>

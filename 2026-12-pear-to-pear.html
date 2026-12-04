@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<!--
+SPDX-FileCopyrightText: 2026-2027 l5yth
+SPDX-License-Identifier: Unlicense
+-->
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>2026-12 pear-to-pear: measuring time to first peer on Hyperswarm</title>
+  <meta name="description" content="pear-to-pear is a small Pear app that measures how fast a cold Hyperswarm client finds its first peer and syncs a Hypercore from it. I ran 350 cold trials in four network setups, from a local testnet to a phone hotspot. This post lists the setup, the commands to reproduce it, and the numbers.">
+  <meta name="author" content="l5yth">
+  <meta name="keywords" content="p2p, pear, hyperswarm">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="pear-to-pear: measuring time to first peer on Hyperswarm">
+  <meta property="og:description" content="pear-to-pear is a small Pear app that measures how fast a cold Hyperswarm client finds its first peer and syncs a Hypercore from it. I ran 350 cold trials in four network setups, from a local testnet to a phone hotspot. This post lists the setup, the commands to reproduce it, and the numbers.">
+  <meta property="article:published_time" content="2026-12-04">
+  <meta property="article:tag" content="p2p">
+  <meta property="article:tag" content="pear">
+  <meta property="article:tag" content="hyperswarm">
+  <script type="application/ld+json">{ "@context": "https://schema.org", "@type": "BlogPosting", "headline": "pear-to-pear: measuring time to first peer on Hyperswarm", "description": "pear-to-pear is a small Pear app that measures how fast a cold Hyperswarm client finds its first peer and syncs a Hypercore from it. I ran 350 cold trials in four network setups, from a local testnet to a phone hotspot. This post lists the setup, the commands to reproduce it, and the numbers.", "datePublished": "2026-12-04", "keywords": "p2p, pear, hyperswarm", "author": { "@type": "Person", "name": "l5yth" } }</script>
+  <style>
+    body {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 28px 16px 44px;
+      display: flex;
+      flex-direction: column;
+      gap: 36px;
+      background: #c2c09f url(./tile.png);
+      color: #111;
+      font: 18px/1.5 "Times New Roman", serif;
+    }
+    a:link {
+      color: #0000ee;
+    }
+    a:visited {
+      color: #551a8b;
+    }
+    a:hover {
+      color: #ff0000;
+    }
+
+    /* Masthead: the small sign links home, the buttons jump into it. */
+    header a.sign {
+      display: block;
+      text-decoration: none;
+      color: #efff02;
+      border: 6px solid transparent;
+      background:
+        linear-gradient(#000, #000) padding-box,
+        repeating-linear-gradient(-45deg, #efff02 0 6px, #000 6px 12px) border-box;
+      padding: 4px;
+    }
+    .sign-inner {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 4px 16px;
+      border: 1px solid #efff02;
+      padding: 10px 14px;
+    }
+    .sign-title {
+      font: bold 22px/1.1 Verdana, Geneva, sans-serif;
+      letter-spacing: 1px;
+    }
+    .sign-tagline {
+      font: bold 11px/1.4 Verdana, Geneva, sans-serif;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+    nav.buttons {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 14px;
+    }
+    nav.buttons a {
+      background: #d3d3d3;
+      color: #111;
+      font: bold 12px/1 Verdana, Geneva, sans-serif;
+      text-decoration: none;
+      padding: 8px 18px;
+      border: 1px solid;
+      border-color: #f5f5f4 #2e2b29 #2e2b29 #f5f5f4;
+      box-shadow: inset -1px -1px 0 #797a7a;
+    }
+    nav.buttons a:active {
+      border-color: #2e2b29 #f5f5f4 #f5f5f4 #2e2b29;
+      box-shadow: inset 1px 1px 0 #797a7a;
+    }
+
+    /* The article box, its hazard-striped label, title and tags. */
+    article.post {
+      position: relative;
+      background: #fdf5e6;
+      border: 3px double #8b4513;
+      padding: 36px 28px 24px;
+    }
+    .label {
+      position: absolute;
+      top: -15px;
+      left: 18px;
+      border: 3px solid transparent;
+      background:
+        linear-gradient(#000, #000) padding-box,
+        repeating-linear-gradient(-45deg, #f0e010 0 3px, #000 3px 6px) border-box;
+      color: #40a0f0;
+      text-shadow: 0 0 5px #40a0f0;
+      font: bold 12px/1 Verdana, Geneva, sans-serif;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      padding: 5px 12px;
+    }
+    article.post h1 {
+      margin: 0 0 8px;
+      font: bold 34px/1.15 Georgia, serif;
+      text-wrap: balance;
+    }
+    .tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 2px 12px;
+      margin: 0 0 22px;
+    }
+    article.post .tags a {
+      font: 13px monospace;
+      color: #8b4513;
+      text-decoration: none;
+    }
+    article.post .tags a:hover {
+      text-decoration: underline;
+    }
+
+    /* The post body: its markup is unchanged, only these rules restyle it. */
+    article.post hr {
+      margin: 28px 0;
+    }
+    article.post h2 {
+      font: bold 24px/1.25 Georgia, serif;
+      margin: 1.5em 0 .5em;
+    }
+    article.post h3 {
+      font: bold 19px/1.3 Georgia, serif;
+      margin: 1.3em 0 .4em;
+    }
+    article.post .lede {
+      font-weight: bold;
+    }
+    article.post code {
+      font: 14px/1.4 monospace;
+      background: #fffaf0;
+      padding: 0 3px;
+      border: 1px dotted #d2b48c;
+    }
+    article.post pre {
+      background: #000;
+      color: #0f0;
+      padding: 12px 14px;
+      overflow-x: auto;
+      font: 13px/1.5 monospace;
+      margin: 1em 0;
+      border: 1px solid;
+      border-color: #2e2b29 #f5f5f4 #f5f5f4 #2e2b29;
+    }
+    article.post pre code {
+      font: inherit;
+      background: none;
+      padding: 0;
+      border: 0;
+    }
+    article.post table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 16px;
+    }
+    article.post th,
+    article.post td {
+      border-bottom: 1px solid #d2b48c;
+      padding: 6px;
+      text-align: left;
+      vertical-align: top;
+      overflow-wrap: break-word;
+    }
+
+    /* Figures: a caption above its table, listing or image. */
+    article.post figure {
+      margin: 1em 0;
+    }
+    article.post figure pre {
+      margin: 0;
+    }
+    article.post figcaption {
+      margin: 0 0 .5em;
+    }
+    article.post figure img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+    }
+
+    /* An image in running text never widens the column either. */
+    article.post img {
+      max-width: 100%;
+      height: auto;
+    }
+
+    /* Footer inside the article: rule, mailbox GIF, the way home. */
+    article.post footer {
+      text-align: center;
+      font-style: italic;
+      margin-top: 34px;
+    }
+    article.post footer hr {
+      width: 50%;
+      margin: 0 auto 18px;
+    }
+
+    /* Narrow screens: long code wraps, and a wide table scrolls in its own box. */
+    @media (max-width: 600px) {
+      article.post td code {
+        overflow-wrap: anywhere;
+      }
+      article.post table {
+        display: block;
+        overflow-x: auto;
+      }
+      article.post code {
+        overflow-wrap: break-word;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <a class="sign" href="./index.html">
+      <span class="sign-inner">
+        <span class="sign-title">/web/COM0</span>
+        <span class="sign-tagline">Afri Blanck, Engineer</span>
+      </span>
+    </a>
+    <nav class="buttons">
+      <a href="./index.html#about">About me</a>
+      <a href="./blog.html">Blog</a>
+      <a href="./index.html#contact">Contact</a>
+    </nav>
+  </header>
+
+  <article class="post">
+    <div class="label">Blog / 2026-12-04</div>
+    <h1>pear-to-pear: measuring time to first peer on Hyperswarm</h1>
+    <div class="tags">
+      <a href="./blog.html#tag-p2p">#p2p</a>
+      <a href="./blog.html#tag-pear">#pear</a>
+      <a href="./blog.html#tag-hyperswarm">#hyperswarm</a>
+    </div>
+    <p>pear-to-pear is a small Pear app that measures how fast a cold Hyperswarm client finds its first peer and syncs a Hypercore from it. I ran 350 cold trials in four network setups, from a local testnet to a phone hotspot. This post lists the setup, the commands to reproduce it, and the numbers.</p>
+    <h2>TL;DR</h2>
+    <ul>
+      <li>Local testnet floor: the first peer connects after 12.6 ms (p50).</li>
+      <li>Open seeder on a VPS: 100 of 100 trials connected, first peer after 389 ms (p50).</li>
+      <li>Seeder on a second host in the same LAN: 100 of 100, 427 ms. Not faster: the lookup still goes through the public DHT.</li>
+      <li>Phone hotspot (random NAT) to a host behind a consistent NAT: 25 of 50 connected within 30 s, after 16.3 s (p50). All 25 were holepunched.</li>
+    </ul>
+    <p><strong>Tested on:</strong> Arch Linux x86_64, Bare 1.38.0, hyperswarm 4.17.2, hyperdht 6.35.0, hypercore 11.40.5, corestore 7.16.1 and pear-runtime 1.4.0, on 2026-12-03.</p>
+    <h2>What it measures</h2>
+    <p>One trial is one probe process. It joins the discovery topic of a known Hypercore, connects to the first peer that serves it, downloads 256 blocks of 4 KiB, prints one JSON line, and exits.</p>
+    <figure>
+      <figcaption><strong>Table 1:</strong> Metrics of one trial, all on the monotonic clock of the probe (<code>bare-hrtime</code>).</figcaption>
+      <table>
+        <thead>
+          <tr><th>Metric</th><th>From</th><th>To</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>ttfp</code></td><td><code>swarm.join()</code> returned</td><td><code>connection</code> event of the first peer that serves the core</td></tr>
+          <tr><td><code>bootstrap</code></td><td><code>new Hyperswarm()</code></td><td><code>dht.fullyBootstrapped()</code> resolved</td></tr>
+          <tr><td><code>discover</code></td><td><code>swarm.join()</code> returned</td><td>first <code>update</code> event with a known peer</td></tr>
+          <tr><td><code>connect</code></td><td>first known peer</td><td><code>connection</code> event</td></tr>
+          <tr><td><code>first_block</code></td><td><code>connection</code> event</td><td><code>core.get(0)</code> resolved</td></tr>
+          <tr><td><code>sync</code></td><td><code>connection</code> event</td><td>all 256 blocks downloaded</td></tr>
+        </tbody>
+      </table>
+    </figure>
+    <ul>
+      <li>Cold trial: new process, empty storage, random key pair, <code>--no-updates</code>, one trial per process, 1 s pause between trials.</li>
+      <li>Limits: 30 s from join to connection, 30 s from connection to full sync. A trial over a limit counts as a failure, and nothing leaves n.</li>
+      <li>Percentiles by nearest rank. Each record carries a path class and a NAT class, and no addresses or paths.</li>
+    </ul>
+    <h2>Setup</h2>
+    <figure>
+      <figcaption><strong>Table 2:</strong> Four scenarios. B, C and D use the public HyperDHT.</figcaption>
+      <table>
+        <thead>
+          <tr><th>Scenario</th><th>Probe</th><th>Seeder</th><th>Trials</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>A-testnet</td><td>local 10-node testnet</td><td>same host</td><td>100</td></tr>
+          <tr><td>B-lan</td><td>home fibre, consistent NAT</td><td>second host in the same LAN</td><td>100</td></tr>
+          <tr><td>C-wan-open</td><td>home fibre, consistent NAT</td><td>VPS in a data center, inbound UDP open</td><td>100</td></tr>
+          <tr><td>D-nat-nat</td><td>phone hotspot, random NAT</td><td>host in another LAN, consistent NAT</td><td>50</td></tr>
+        </tbody>
+      </table>
+    </figure>
+    <h2>Run it</h2>
+    <p>The floor numbers need a clone and three commands (Listing 1).</p>
+    <figure>
+      <figcaption><strong>Listing 1:</strong> Twenty trials against a local testnet, with a table at the end.</figcaption>
+      <pre><code>git clone https://github.com/l5yth/pear-to-pear &amp;&amp; cd pear-to-pear
+npm ci
+npm run bench:testnet
+</code></pre>
+    </figure>
+    <p>One trial against my public seeder needs the staged release (Listing 2). The seeder runs until 2027-01-02.</p>
+    <figure>
+      <figcaption><strong>Listing 2:</strong> Install from the Pear link, then run one probe.</figcaption>
+      <pre><code>npx pear-install pear://brc71wpo4qc3k8baoxxqyzxpu5jjgyey5xukfpfyjgnr8azfe8sy
+pear-to-pear --role probe \
+  --target c8420f09ad11e05f413cde808bbf8f837813bce47612a27cd900bce8a2c5b35d \
+  --storage "$(mktemp -d)" --no-updates
+</code></pre>
+    </figure>
+    <figure>
+      <figcaption><strong>Listing 3:</strong> The record of one trial from a second machine, shortened.</figcaption>
+      <pre><code>{"schema":1,"scenario":"install-check","outcome":"ok",
+ "ms":{"ttfp":392.1,"bootstrap":4065.7,"discover":368.7,"connect":23.4,
+       "first_block":60.9,"sync":387.1},
+ "path":"unknown","nat":{"firewalled":true,"randomized":false},
+ "versions":{"app":"0.1.0","hyperswarm":"4.17.2","hyperdht":"6.35.0"}}
+</code></pre>
+    </figure>
+    <p>A dataset of your own needs a seeder, a meta file with the conditions, and the runner (Listing 4).</p>
+    <figure>
+      <figcaption><strong>Listing 4:</strong> One seeder, then n trials from the clone. <code>bench.sh</code> waits until the seeder has been READY for 2 minutes and checks that the data file holds n lines.</figcaption>
+      <pre><code># seeder host: prints READY &lt;key&gt; firewalled=... randomized=...
+pear-to-pear --role seed --storage ./seed-data --no-updates
+
+# probe host, in the clone
+sh scripts/meta.sh my-lan 100 'home fibre' 'second host, same LAN' consistent
+TTFP_READY_AT=&lt;UTC time of READY&gt; sh scripts/bench.sh my-lan 100 &lt;key&gt;
+npm run report
+</code></pre>
+    </figure>
+    <h2>Results</h2>
+    <figure>
+      <figcaption><strong>Table 3:</strong> Connection success and time to first peer. Every connected trial synced all 256 blocks.</figcaption>
+      <table>
+        <thead>
+          <tr><th>Scenario</th><th>Connected</th><th>TTFP p50</th><th>TTFP p95</th><th>Sync p50</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>A-testnet</td><td>100/100</td><td>12.6 ms</td><td>13.9 ms</td><td>63.5 ms</td></tr>
+          <tr><td>B-lan</td><td>100/100</td><td>426.9 ms</td><td>517.2 ms</td><td>47.9 ms</td></tr>
+          <tr><td>C-wan-open</td><td>100/100</td><td>389.1 ms</td><td>453.8 ms</td><td>461.3 ms</td></tr>
+          <tr><td>D-nat-nat</td><td>25/50</td><td>16321.1 ms</td><td>21009.2 ms</td><td>826.1 ms</td></tr>
+        </tbody>
+      </table>
+    </figure>
+    <figure>
+      <figcaption><strong>Table 4:</strong> Stages at p50 in ms, and the path class of the first connection.</figcaption>
+      <table>
+        <thead>
+          <tr><th>Scenario</th><th>bootstrap</th><th>discover</th><th>connect</th><th>first_block</th><th>Path</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>A-testnet</td><td>14.0</td><td>7.2</td><td>5.4</td><td>31.5</td><td>local</td></tr>
+          <tr><td>B-lan</td><td>2529.1</td><td>366.3</td><td>58.7</td><td>10.5</td><td>lan</td></tr>
+          <tr><td>C-wan-open</td><td>2647.9</td><td>357.6</td><td>30.2</td><td>84.9</td><td>unknown</td></tr>
+          <tr><td>D-nat-nat</td><td>3566.0</td><td>592.5</td><td>15813.2</td><td>138.8</td><td>punched</td></tr>
+        </tbody>
+      </table>
+    </figure>
+    <h2>What the numbers say</h2>
+    <ol>
+      <li>On the public DHT, the lookup is most of the time to first peer: 92% in C and 86% in B, as the median of the per-trial share.</li>
+      <li>The first peer arrives long before the DHT is fully bootstrapped: 389 against 2648 ms in C. The probe joins right after <code>new Hyperswarm()</code> and never waits for the bootstrap.</li>
+      <li>The same LAN is not faster to the first peer, only after it: first block 10.5 against 84.9 ms, sync 48 against 461 ms.</li>
+      <li>Random NAT to consistent NAT connects half the time. The 25 connections took 12.2 to 22.6 s, none under 10 s. All 25 failed trials had found the seeder: the lookup worked, the holepunch did not.</li>
+      <li>A client cannot tell a direct connection from a relayed one. A direct connection to an open peer moves no holepunch counter, so C classifies as <code>unknown</code>.</li>
+    </ol>
+    <h2>What broke on the way</h2>
+    <p>Three of the four network scenarios ran twice. Each first run was dropped whole and replaced (Table 5).</p>
+    <figure>
+      <figcaption><strong>Table 5:</strong> First runs that did not measure what their scenario names.</figcaption>
+      <table>
+        <thead>
+          <tr><th>Scenario</th><th>First run</th><th>Cause</th><th>Fix</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>C-wan-open</td><td>4 failed trials at the start</td><td>trials started less than 2 min after a seeder restart</td><td><code>bench.sh</code> waits until READY plus 2 min (<code>TTFP_READY_AT</code>)</td></tr>
+          <tr><td>B-lan</td><td>31 of 31 <code>timeout_conn</code></td><td>the seeder sat in a sandbox the probe could not reach</td><td>seeder on a host in the same LAN</td></tr>
+          <tr><td>D-nat-nat</td><td>50 of 50 over the LAN</td><td>probe and seeder still shared the home LAN</td><td>seeder on a host in another LAN</td></tr>
+        </tbody>
+      </table>
+    </figure>
+    <p>One smoke trial before each run catches all three: it has to connect, and its path class has to fit the scenario: <code>lan</code> for B, anything but <code>lan</code> for C and D.</p>
+    <h2>Built with an AI agent</h2>
+    <p>I wrote the spec and the acceptance criteria and decided six gates, G0 to G5. Claude Code wrote the code, ran the trials, and logged each of its own errors in <code>MODEL-ERRORS.md</code>.</p>
+    <ul>
+      <li>The agent never commits, pushes or tags. It prints the commit message, I commit.</li>
+      <li>Each model error gets a ledger entry when it is found: class, cause, cost and fix commit. Entries are append-only.</li>
+      <li>A read-only reviewer agent checks the tree against the acceptance criteria.</li>
+      <li>A tripwire script rejects removed Pear APIs, durations from <code>Date.now()</code>, and addresses in records.</li>
+    </ul>
+    <figure>
+      <figcaption><strong>Table 6:</strong> The ledger at the last gate.</figcaption>
+      <table>
+        <thead>
+          <tr><th>Entries</th><th>Caught by the reviewer</th><th>Predicted before the start</th><th>Minutes lost</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>45</td><td>19</td><td>4</td><td>228</td></tr>
+        </tbody>
+      </table>
+    </figure>
+    <p>By class: 12 spec, 9 test, 8 measurement, 7 fact, 7 process and 2 API errors. Planning took 1 h 24 min, the build 7 h 28 min from kickoff to release, three breaks not counted.</p>
+    <h2>Links</h2>
+    <ul>
+      <li><a href="https://github.com/l5yth/pear-to-pear">l5yth/pear-to-pear</a>: code, data and the full report.</li>
+      <li><a href="https://github.com/l5yth/pear-to-pear/blob/main/MODEL-ERRORS.md">MODEL-ERRORS.md</a>: all 45 ledger entries.</li>
+      <li><a href="https://github.com/l5yth/pear-to-pear/blob/main/docs/API-GAPS.md">docs/API-GAPS.md</a>: APIs I needed and did not find.</li>
+      <li><a href="https://github.com/holepunchto/hello-pear-bare">hello-pear-bare</a>: the template the app starts from.</li>
+      <li><a href="https://docs.pears.com/">Pear docs</a>, <a href="https://github.com/holepunchto/hyperswarm">Hyperswarm</a> and <a href="https://github.com/holepunchto/hypercore">Hypercore</a>.</li>
+    </ul>
+    <p>Feedback and issues are welcome!</p>
+    <footer>
+      <hr>
+      <img src="./animated-mail-image-0311.gif" alt="Animated Mailboxes">
+      <div><a href="./index.html">Back to /web/COM0</a></div>
+    </footer>
+  </article>
+</body>
+</html>

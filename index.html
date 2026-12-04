@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-SPDX-FileCopyrightText: 2025-2026 l5yth
+SPDX-FileCopyrightText: 2025-2027 l5yth
 SPDX-License-Identifier: Unlicense
 -->
 <html>
@@ -369,7 +369,7 @@ SPDX-License-Identifier: Unlicense
         <h1>/web/COM0</h1>
         <p class="tagline">Afri Blanck, Engineer</p>
         <div class="ticker">
-          <p class="ticker-line">Welcome to my homepage! +++ New on the blog: <a href="./2026-11-fronius-seasonal-reserve.html">Seasonal battery reserve on a Fronius GEN24 with Home Assistant</a> +++</p>
+          <p class="ticker-line">Welcome to my homepage! +++ New on the blog: <a href="./2026-12-pear-to-pear.html">pear-to-pear: measuring time to first peer on Hyperswarm</a> +++</p>
         </div>
       </div>
     </div>
@@ -416,9 +416,21 @@ SPDX-License-Identifier: Unlicense
   <section id="blog" class="box">
     <h2 class="label">Latest blog posts</h2>
     <div class="entry">
+      <time>2026-12-04</time>
+      <div>
+        <a class="entry-title" href="./2026-12-pear-to-pear.html">pear-to-pear: measuring time to first peer on Hyperswarm</a> <span class="new">NEW!</span>
+        <div class="blurb">pear-to-pear is a small Pear app that measures how fast a cold Hyperswarm client finds its first peer and syncs a Hypercore from it. I ran 350 cold trials in four network setups, from a local testnet to a phone hotspot. This post lists the setup, the commands to reproduce it, and the numbers.</div>
+        <div class="tags">
+          <a href="./blog.html#tag-p2p">#p2p</a>
+          <a href="./blog.html#tag-pear">#pear</a>
+          <a href="./blog.html#tag-hyperswarm">#hyperswarm</a>
+        </div>
+      </div>
+    </div>
+    <div class="entry">
       <time>2026-11-19</time>
       <div>
-        <a class="entry-title" href="./2026-11-fronius-seasonal-reserve.html">Seasonal battery reserve on a Fronius GEN24 with Home Assistant</a> <span class="new">NEW!</span>
+        <a class="entry-title" href="./2026-11-fronius-seasonal-reserve.html">Seasonal battery reserve on a Fronius GEN24 with Home Assistant</a>
         <div class="blurb">This article describes a Home Assistant automation that sets the minimum battery reserve of a Fronius GEN24 inverter by month. The method uses local Modbus TCP and the core Fronius integration. It requires neither a cloud service nor a custom integration.</div>
         <div class="tags">
           <a href="./blog.html#tag-home-assistant">#home-assistant</a>
@@ -438,20 +450,12 @@ SPDX-License-Identifier: Unlicense
         </div>
       </div>
     </div>
-    <div class="entry">
-      <time>2026-11-16</time>
-      <div>
-        <a class="entry-title" href="./2026-11-craft-apps-update-check.html">Craft apps: disabling the update check</a>
-        <div class="blurb">This article describes how the startup update check of the 13 Craft desktop apps I use is disabled. On my test system, the apps are installed from the Arch repositories, while upstream publishes several releases per day and provides an auto-updater. Therefore, every launch opened an "update available" prompt for me. The apps provide no setting for the check. The switch is a JSON file owned by the launcher.</div>
-        <div class="tags">
-          <a href="./blog.html#tag-linux">#linux</a>
-          <a href="./blog.html#tag-arch-linux">#arch-linux</a>
-          <a href="./blog.html#tag-rust">#rust</a>
-        </div>
-      </div>
-    </div>
     <div class="older">
       <div class="older-label">Older posts:</div>
+      <div class="older-row">
+        <time>2026-11-16</time>
+        <a href="./2026-11-craft-apps-update-check.html">Craft apps: disabling the update check</a>
+      </div>
       <div class="older-row">
         <time>2026-11-14</time>
         <a href="./2026-11-byd-hvs-breaker-trips.html">BYD HVS+ on Fronius GEN24: breaker trips traced to BMS firmware 1.28</a>
@@ -467,10 +471,6 @@ SPDX-License-Identifier: Unlicense
       <div class="older-row">
         <time>2026-06-01</time>
         <a href="./2026-06-ardulinux.html">ArduLinux: running Arduino firmware on Linux</a>
-      </div>
-      <div class="older-row">
-        <time>2026-06-01</time>
-        <a href="./2026-06-spi-arch-linux-arm.html">Enabling SPI on Arch Linux ARM (Raspberry Pi 4, aarch64)</a>
       </div>
     </div>
     <div class="read-more">
