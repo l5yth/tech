@@ -1,0 +1,16 @@
+# SPDX-FileCopyrightText: 2026-2027 l5yth
+# SPDX-License-Identifier: Unlicense
+
+# Netlify builds a Deploy Preview of each pull request into main and nothing
+# else. GitHub Pages serves l5y.tech from main.
+
+[build]
+  # The repository root is the site. There is no build command.
+  publish = "."
+  # Netlify skips a build when this exits 0. Only a Deploy Preview sees
+  # PULL_REQUEST=true, so production and branch deploys never run.
+  ignore = 'test "$PULL_REQUEST" != true'
+
+[build.processing.html]
+  # Serve each page at its .html address, as GitHub Pages does.
+  pretty_urls = false
