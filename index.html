@@ -369,7 +369,7 @@ SPDX-License-Identifier: Unlicense
         <h1>/web/COM0</h1>
         <p class="tagline">Afri Blanck, Engineer</p>
         <div class="ticker">
-          <p class="ticker-line">Welcome to my homepage! +++ New on the blog: <a href="./2026-12-pear-to-pear.html">pear-to-pear: measuring time to first peer on Hyperswarm</a> +++</p>
+          <p class="ticker-line">Welcome to my homepage! +++ New on the blog: <a href="./2026-12-another-block-in-the-wal.html">another-block-in-the-wal: a crash-tested block replay log in Rust</a> +++</p>
         </div>
       </div>
     </div>
@@ -416,9 +416,20 @@ SPDX-License-Identifier: Unlicense
   <section id="blog" class="box">
     <h2 class="label">Latest blog posts</h2>
     <div class="entry">
+      <time>2026-12-06</time>
+      <div>
+        <a class="entry-title" href="./2026-12-another-block-in-the-wal.html">another-block-in-the-wal: a crash-tested block replay log in Rust</a> <span class="new">NEW!</span>
+        <div class="blurb">another-block-in-the-wal is an append-only, checksummed block replay log for Rust with crash recovery, and this post shows its format, its crash model and the checks behind it: a crash simulator, a property-based state machine, three fuzz targets and six seeded bugs.</div>
+        <div class="tags">
+          <a href="./blog.html#tag-rust">#rust</a>
+          <a href="./blog.html#tag-testing">#testing</a>
+        </div>
+      </div>
+    </div>
+    <div class="entry">
       <time>2026-12-04</time>
       <div>
-        <a class="entry-title" href="./2026-12-pear-to-pear.html">pear-to-pear: measuring time to first peer on Hyperswarm</a> <span class="new">NEW!</span>
+        <a class="entry-title" href="./2026-12-pear-to-pear.html">pear-to-pear: measuring time to first peer on Hyperswarm</a>
         <div class="blurb">pear-to-pear is a small Pear app that measures how fast a cold Hyperswarm client finds its first peer and syncs a Hypercore from it. I ran 350 cold trials in four network setups, from a local testnet to a phone hotspot. This post lists the setup, the commands to reproduce it, and the numbers.</div>
         <div class="tags">
           <a href="./blog.html#tag-p2p">#p2p</a>
@@ -439,19 +450,12 @@ SPDX-License-Identifier: Unlicense
         </div>
       </div>
     </div>
-    <div class="entry">
-      <time>2026-11-17</time>
-      <div>
-        <a class="entry-title" href="./2026-11-lego-concorde-wall-frame.html">LEGO Concorde 10318 on a wall frame: mounting procedure</a>
-        <div class="blurb">This article describes how the LEGO Concorde 10318 is mounted on a Mark's Magic wall display frame. The frame ships without written instructions. The plane is mounted nose up with one L-bracket under the keel end and one cable tie in the nose gear well.</div>
-        <div class="tags">
-          <a href="./blog.html#tag-lego">#lego</a>
-          <a href="./blog.html#tag-diy">#diy</a>
-        </div>
-      </div>
-    </div>
     <div class="older">
       <div class="older-label">Older posts:</div>
+      <div class="older-row">
+        <time>2026-11-17</time>
+        <a href="./2026-11-lego-concorde-wall-frame.html">LEGO Concorde 10318 on a wall frame: mounting procedure</a>
+      </div>
       <div class="older-row">
         <time>2026-11-16</time>
         <a href="./2026-11-craft-apps-update-check.html">Craft apps: disabling the update check</a>
@@ -467,10 +471,6 @@ SPDX-License-Identifier: Unlicense
       <div class="older-row">
         <time>2026-11-05</time>
         <a href="./2026-11-home-assistant-untracked-consumption.html">Home Assistant: naming untracked consumption per upstream device</a>
-      </div>
-      <div class="older-row">
-        <time>2026-06-01</time>
-        <a href="./2026-06-ardulinux.html">ArduLinux: running Arduino firmware on Linux</a>
       </div>
     </div>
     <div class="read-more">
