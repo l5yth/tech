@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<!--
+SPDX-FileCopyrightText: 2026-2027 l5yth
+SPDX-License-Identifier: Unlicense
+-->
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>2026-12 another-block-in-the-wal: a crash-tested block replay log in Rust</title>
+  <meta name="description" content="another-block-in-the-wal is an append-only, checksummed block replay log for Rust with crash recovery, and this post shows its format, its crash model and the checks behind it: a crash simulator, a property-based state machine, three fuzz targets and six seeded bugs.">
+  <meta name="author" content="l5yth">
+  <meta name="keywords" content="rust, testing">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="another-block-in-the-wal: a crash-tested block replay log in Rust">
+  <meta property="og:description" content="another-block-in-the-wal is an append-only, checksummed block replay log for Rust with crash recovery, and this post shows its format, its crash model and the checks behind it: a crash simulator, a property-based state machine, three fuzz targets and six seeded bugs.">
+  <meta property="article:published_time" content="2026-12-06">
+  <meta property="article:tag" content="rust">
+  <meta property="article:tag" content="testing">
+  <script type="application/ld+json">{ "@context": "https://schema.org", "@type": "BlogPosting", "headline": "another-block-in-the-wal: a crash-tested block replay log in Rust", "description": "another-block-in-the-wal is an append-only, checksummed block replay log for Rust with crash recovery, and this post shows its format, its crash model and the checks behind it: a crash simulator, a property-based state machine, three fuzz targets and six seeded bugs.", "datePublished": "2026-12-06", "keywords": "rust, testing", "author": { "@type": "Person", "name": "l5yth" } }</script>
+  <style>
+    body {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 28px 16px 44px;
+      display: flex;
+      flex-direction: column;
+      gap: 36px;
+      background: #c2c09f url(./tile.png);
+      color: #111;
+      font: 18px/1.5 "Times New Roman", serif;
+    }
+    a:link {
+      color: #0000ee;
+    }
+    a:visited {
+      color: #551a8b;
+    }
+    a:hover {
+      color: #ff0000;
+    }
+
+    /* Masthead: the small sign links home, the buttons jump into it. */
+    header a.sign {
+      display: block;
+      text-decoration: none;
+      color: #efff02;
+      border: 6px solid transparent;
+      background:
+        linear-gradient(#000, #000) padding-box,
+        repeating-linear-gradient(-45deg, #efff02 0 6px, #000 6px 12px) border-box;
+      padding: 4px;
+    }
+    .sign-inner {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 4px 16px;
+      border: 1px solid #efff02;
+      padding: 10px 14px;
+    }
+    .sign-title {
+      font: bold 22px/1.1 Verdana, Geneva, sans-serif;
+      letter-spacing: 1px;
+    }
+    .sign-tagline {
+      font: bold 11px/1.4 Verdana, Geneva, sans-serif;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+    nav.buttons {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 14px;
+    }
+    nav.buttons a {
+      background: #d3d3d3;
+      color: #111;
+      font: bold 12px/1 Verdana, Geneva, sans-serif;
+      text-decoration: none;
+      padding: 8px 18px;
+      border: 1px solid;
+      border-color: #f5f5f4 #2e2b29 #2e2b29 #f5f5f4;
+      box-shadow: inset -1px -1px 0 #797a7a;
+    }
+    nav.buttons a:active {
+      border-color: #2e2b29 #f5f5f4 #f5f5f4 #2e2b29;
+      box-shadow: inset 1px 1px 0 #797a7a;
+    }
+
+    /* The article box, its hazard-striped label, title and tags. */
+    article.post {
+      position: relative;
+      background: #fdf5e6;
+      border: 3px double #8b4513;
+      padding: 36px 28px 24px;
+    }
+    .label {
+      position: absolute;
+      top: -15px;
+      left: 18px;
+      border: 3px solid transparent;
+      background:
+        linear-gradient(#000, #000) padding-box,
+        repeating-linear-gradient(-45deg, #f0e010 0 3px, #000 3px 6px) border-box;
+      color: #40a0f0;
+      text-shadow: 0 0 5px #40a0f0;
+      font: bold 12px/1 Verdana, Geneva, sans-serif;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      padding: 5px 12px;
+    }
+    article.post h1 {
+      margin: 0 0 8px;
+      font: bold 34px/1.15 Georgia, serif;
+      text-wrap: balance;
+    }
+    .tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 2px 12px;
+      margin: 0 0 22px;
+    }
+    article.post .tags a {
+      font: 13px monospace;
+      color: #8b4513;
+      text-decoration: none;
+    }
+    article.post .tags a:hover {
+      text-decoration: underline;
+    }
+
+    /* The post body: its markup is unchanged, only these rules restyle it. */
+    article.post hr {
+      margin: 28px 0;
+    }
+    article.post h2 {
+      font: bold 24px/1.25 Georgia, serif;
+      margin: 1.5em 0 .5em;
+    }
+    article.post h3 {
+      font: bold 19px/1.3 Georgia, serif;
+      margin: 1.3em 0 .4em;
+    }
+    article.post .lede {
+      font-weight: bold;
+    }
+    article.post code {
+      font: 14px/1.4 monospace;
+      background: #fffaf0;
+      padding: 0 3px;
+      border: 1px dotted #d2b48c;
+    }
+    article.post pre {
+      background: #000;
+      color: #0f0;
+      padding: 12px 14px;
+      overflow-x: auto;
+      font: 13px/1.5 monospace;
+      margin: 1em 0;
+      border: 1px solid;
+      border-color: #2e2b29 #f5f5f4 #f5f5f4 #2e2b29;
+    }
+    article.post pre code {
+      font: inherit;
+      background: none;
+      padding: 0;
+      border: 0;
+    }
+    article.post table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 16px;
+    }
+    article.post th,
+    article.post td {
+      border-bottom: 1px solid #d2b48c;
+      padding: 6px;
+      text-align: left;
+      vertical-align: top;
+      overflow-wrap: break-word;
+    }
+
+    /* Figures: a caption above its table, listing or image. */
+    article.post figure {
+      margin: 1em 0;
+    }
+    article.post figure pre {
+      margin: 0;
+    }
+    article.post figcaption {
+      margin: 0 0 .5em;
+    }
+    article.post figure img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+    }
+
+    /* An image in running text never widens the column either. */
+    article.post img {
+      max-width: 100%;
+      height: auto;
+    }
+
+    /* Footer inside the article: rule, mailbox GIF, the way home. */
+    article.post footer {
+      text-align: center;
+      font-style: italic;
+      margin-top: 34px;
+    }
+    article.post footer hr {
+      width: 50%;
+      margin: 0 auto 18px;
+    }
+
+    /* Narrow screens: long code wraps, and a wide table scrolls in its own box. */
+    @media (max-width: 600px) {
+      article.post td code {
+        overflow-wrap: anywhere;
+      }
+      article.post table {
+        display: block;
+        overflow-x: auto;
+      }
+      article.post code {
+        overflow-wrap: break-word;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <a class="sign" href="./index.html">
+      <span class="sign-inner">
+        <span class="sign-title">/web/COM0</span>
+        <span class="sign-tagline">Afri Blanck, Engineer</span>
+      </span>
+    </a>
+    <nav class="buttons">
+      <a href="./index.html#about">About me</a>
+      <a href="./blog.html">Blog</a>
+      <a href="./index.html#contact">Contact</a>
+    </nav>
+  </header>
+
+  <article class="post">
+    <div class="label">Blog / 2026-12-06</div>
+    <h1>another-block-in-the-wal: a crash-tested block replay log in Rust</h1>
+    <div class="tags">
+      <a href="./blog.html#tag-rust">#rust</a>
+      <a href="./blog.html#tag-testing">#testing</a>
+    </div>
+    <p>another-block-in-the-wal is an append-only, checksummed block replay log for Rust with crash recovery, and this post shows its format, its crash model and the checks behind it: a crash simulator, a property-based state machine, three fuzz targets and six seeded bugs.</p>
+    <h2>TL;DR</h2>
+    <ul>
+      <li>812 lines of library code, without comments, tests and the simulator. One dependency: <code>crc32c</code>.</li>
+      <li>100,000 random operation sequences against the crash simulator pass in 71.87 s.</li>
+      <li>Three fuzz targets ran 300 to 600 s each without a finding: 75.8, 23.0 and 2.7 million runs.</li>
+      <li>Six seeded bugs, six caught. Random search missed one, the unchained CRC; a directed test catches it.</li>
+      <li>One real bug: a header left by a failed creation blocked every later open. It surfaced after 93,570 passing cases.</li>
+    </ul>
+    <p><strong>Tested on:</strong> Arch Linux x86_64, rustc 1.100.1 (edition 2024), cargo 1.102.0-nightly for cargo-fuzz, crc32c 0.6.9, proptest 1.12.0, libfuzzer-sys 0.4.13 and arbitrary 1.5.0, on 2026-12-06.</p>
+    <h2>What it is</h2>
+    <p>A node appends each block to the log before it applies the block to state, and replays the log after a restart. The role model is <code>block_replay_wal</code> in zksync-os-server, a RocksDB write-ahead log of recent block data, keyed by block number. This crate fills the same role in one file with opaque payloads. It shares no code with zksync-os-server.</p>
+    <ul>
+      <li>All I/O goes through a <code>Storage</code> trait of five calls: <code>len</code>, <code>read_at</code>, <code>write_at</code>, <code>truncate</code> and <code>sync</code>.</li>
+      <li><code>FileStorage</code> implements it on a file, <code>SimStorage</code> (feature <code>sim</code>) on a simulated disk that crashes on demand.</li>
+      <li><code>flush</code> makes the appended records durable. An optional <code>Flusher</code> thread runs it on a timer.</li>
+    </ul>
+    <figure>
+      <figcaption><strong>Listing 1:</strong> Open, append, flush and read, then hand the log to the flusher. This is the README example; it runs as a doctest.</figcaption>
+      <pre><code>use another_block_in_the_wal::{FileStorage, Flusher, Log, Options};
+use std::time::Duration;
+
+let path = std::env::temp_dir().join("another-block-in-the-wal-readme.log");
+let (mut log, _recovery) = Log::open(FileStorage::open(&amp;path)?, Options::default())?;
+let index = log.append(b"block 1")?;
+log.flush()?;
+assert_eq!(log.read(index)?, Some(b"block 1".to_vec()));
+let flusher = Flusher::spawn(log, Duration::from_millis(10))?;
+flusher.lock()?.append(b"block 2")?;
+drop(flusher);
+std::fs::remove_file(&amp;path)?;
+Ok::&lt;(), Box&lt;dyn std::error::Error&gt;&gt;(())
+</code></pre>
+    </figure>
+    <h2>Crash model</h2>
+    <p>Bytes covered by a successful sync survive unchanged. A crash resolves every unsynced operation on its own, by one outcome each (Table 1), so a later write can persist while an earlier one is lost. The simulator keeps the durable image, the list of pending operations, and the bytes that truncations cut off.</p>
+    <figure>
+      <figcaption><strong>Table 1:</strong> What a simulated crash does to the range of one pending write. Each outcome has its own unit test in <code>src/sim/tests.rs</code>.</figcaption>
+      <table>
+        <thead>
+          <tr><th>Outcome</th><th>The range afterwards</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>Drop</code></td><td>what the durable image held</td></tr>
+          <tr><td><code>Apply</code></td><td>the written bytes</td></tr>
+          <tr><td><code>Tear(n)</code></td><td>a prefix of the written bytes</td></tr>
+          <tr><td><code>Random(seed)</code></td><td>random bytes</td></tr>
+          <tr><td><code>Stale</code></td><td>what it held just before the write was issued</td></tr>
+        </tbody>
+      </table>
+    </figure>
+    <ul>
+      <li>A pending truncation is dropped or applied.</li>
+      <li>A hole under a later write that persisted holds random or stale bytes.</li>
+      <li>A fuse fails the k-th storage call from now: with an I/O error that has no effect, or with a crash of the disk.</li>
+      <li>A crash is a plain value, so proptest shrinks it and a seed replays it.</li>
+    </ul>
+    <h2>Format</h2>
+    <figure>
+      <figcaption><strong>Listing 2:</strong> The file format. Integers are little-endian. The header takes bytes 0 to 24, the slots 24 to 56.</figcaption>
+      <pre><code>file   := header slot slot frame*
+header := magic "BLOCKWAL" | version u16 = 1 | reserved u16 = 0 | base_index u64 | header_crc u32
+slot   := frontier u64 | seq u32 | slot_crc u32               at offsets 24 and 40
+frame  := kind u8 | len u32 | index u64 | crc u32 | payload    from offset 56
+crc    := CRC32C(prev_crc || kind || len || index || payload)
+kind   := 1 record | 2 open marker, whose payload is the epoch as u64
+</code></pre>
+    </figure>
+    <ul>
+      <li><strong>Chained CRC.</strong> A frame's CRC covers the CRC of the frame before it; the first frame chains to the header's. A frame verifies only behind the frame it was written after.</li>
+      <li><strong>Open marker.</strong> Every open appends a 25-byte marker with the next epoch and flushes it. A new run starts a chain no earlier run produced, even when it rewrites identical payloads at identical offsets.</li>
+      <li><strong>Two frontier slots.</strong> A flush syncs the data, writes the slot with the older sequence, and syncs again. Recovery takes the valid slot with the newer sequence. A fault below that frontier is rot: <code>open</code> fails with the frame's offset. A fault past it is a torn tail: <code>open</code> cuts it.</li>
+      <li><strong>No allocation from a bad length.</strong> Kind 0 never parses, so zero-filled space is never a frame. <code>len</code> is checked from the 17-byte frame head before anything is allocated: against the cap, 16 MiB by default, for a record, and against 8 for a marker.</li>
+    </ul>
+    <h2>Guarantees</h2>
+    <p>A is the list of records appended, s the number of them the last successful flush or open covered. After any crash the model allows, <code>Log::open</code> succeeds and returns the records R.</p>
+    <figure>
+      <figcaption><strong>Table 2:</strong> The invariants and what checks them. The state machine runs under proptest and under the fuzz target <code>ops</code>.</figcaption>
+      <table>
+        <thead>
+          <tr><th>#</th><th>Name</th><th>Statement</th><th>Checked by</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>I1</td><td>Prefix</td><td>R is a prefix of A: nothing invented, reordered or replaced</td><td>state machine</td></tr>
+          <tr><td>I2</td><td>Durability</td><td>R holds at least s records</td><td>state machine</td></tr>
+          <tr><td>I3</td><td>Idempotence</td><td>opening again cuts nothing and returns R</td><td>state machine, <code>recover</code></td></tr>
+          <tr><td>I4</td><td>Continuity</td><td>appends continue at index len(R), across any number of crash cycles</td><td>state machine</td></tr>
+          <tr><td>I5</td><td>Read-back</td><td>without a crash, iteration returns exactly A</td><td>state machine</td></tr>
+          <tr><td>I6</td><td>Total decoder</td><td>for arbitrary bytes, decoding and <code>open</code> never panic and never allocate a record past the cap; an accepted frame re-encodes to the same bytes</td><td>proptest, <code>decode</code>, <code>recover</code></td></tr>
+          <tr><td>I7</td><td>Poison</td><td>after an injected I/O error, appends, flushes and reads fail until the log is opened again</td><td>state machine</td></tr>
+        </tbody>
+      </table>
+    </figure>
+    <h2>Three decisions</h2>
+    <figure>
+      <figcaption><strong>Table 3:</strong> The three design decisions I made, and what they changed.</figcaption>
+      <table>
+        <thead>
+          <tr><th>Question</th><th>Chosen</th><th>Not chosen</th><th>Effect</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>When is a record durable?</td><td>after a flush; a background flusher moves a durable watermark</td><td>sync per append; explicit sync only</td><td>one optional thread owns the log behind a <code>Mutex</code>; tests call <code>flush</code> themselves and stay deterministic</td></tr>
+          <tr><td>What does recovery do at the first fault?</td><td>durable frontier</td><td>always cut; cut only in the last frame</td><td>two frontier slots; rot below the frontier fails <code>open</code>, a torn tail past it is cut</td></tr>
+          <tr><td>How does the log shrink?</td><td>it does not: one file, no pruning</td><td>rewrite and rename; segments</td><td>growth is a documented limit</td></tr>
+        </tbody>
+      </table>
+    </figure>
+    <h2>Run the checks</h2>
+    <ol>
+      <li>Clone the repository and run the tests, the 100,000-case property run and the coverage gate (Listing 3). The gate needs cargo-llvm-cov.</li>
+      <li>Fuzz the three targets (Listing 4). This needs a nightly toolchain and cargo-fuzz.</li>
+      <li>Seed a bug, watch the property run fail, and revert it (Listing 5).</li>
+    </ol>
+    <figure>
+      <figcaption><strong>Listing 3:</strong> The tests, the long property run and the coverage gate.</figcaption>
+      <pre><code>git clone https://github.com/l5yth/another-block-in-the-wal
+cd another-block-in-the-wal
+cargo test --all-features
+PROPTEST_CASES=100000 cargo test --all-features --test properties
+cargo llvm-cov --all-features --fail-under-lines 100
+</code></pre>
+    </figure>
+    <figure>
+      <figcaption><strong>Listing 4:</strong> Frame decoding, recovery from an arbitrary file image, and operation sequences against the state machine. Each harness caps payloads at 4 KiB.</figcaption>
+      <pre><code>cargo +nightly fuzz run decode -- -max_total_time=300 -malloc_limit_mb=64
+cargo +nightly fuzz run recover -- -max_total_time=600 -malloc_limit_mb=64
+cargo +nightly fuzz run ops -- -max_total_time=600 -malloc_limit_mb=64
+</code></pre>
+    </figure>
+    <figure>
+      <figcaption><strong>Listing 5:</strong> Seeded bug 4: the flush skips the sync. The environment variable keeps the failing seed out of <code>proptest-regressions/</code>.</figcaption>
+      <pre><code>git apply seeded-bugs/4-flush-skips-sync.patch
+PROPTEST_DISABLE_FAILURE_PERSISTENCE=1 PROPTEST_CASES=100000 \
+  cargo test --all-features --test properties
+# Test failed: I2: R holds 0 records, the last flush covered 1.
+git apply -R seeded-bugs/4-flush-skips-sync.patch
+</code></pre>
+    </figure>
+    <p>CI runs the same checks on every pull request, and each fuzz target for 60 s.</p>
+    <h2>Results</h2>
+    <figure>
+      <figcaption><strong>Table 4:</strong> The checks on the final tree, 2026-12-06.</figcaption>
+      <table>
+        <thead>
+          <tr><th>Check</th><th>Run</th><th>Result</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Unit tests, property test, doctest</td><td><code>cargo test --all-features</code></td><td>79, 1 and 1 passed</td></tr>
+          <tr><td>State machine</td><td>100,000 cases</td><td>passed in 71.87 s</td></tr>
+          <tr><td>Line coverage</td><td><code>cargo llvm-cov</code></td><td>654 of 654 lines</td></tr>
+          <tr><td>Fuzz <code>decode</code></td><td>300 s</td><td>75,758,355 runs, no finding</td></tr>
+          <tr><td>Fuzz <code>recover</code></td><td>600 s</td><td>22,980,760 runs, no finding</td></tr>
+          <tr><td>Fuzz <code>ops</code></td><td>600 s</td><td>2,704,023 runs, no finding</td></tr>
+        </tbody>
+      </table>
+    </figure>
+    <h2>Seeded bugs</h2>
+    <p>Each bug is a patch in <code>seeded-bugs/</code>: <code>git apply</code> seeds it, <code>git apply -R</code> reverts it.</p>
+    <figure>
+      <figcaption><strong>Table 5:</strong> The six seeded bugs. Case numbers are those of the recorded run; every run draws new cases.</figcaption>
+      <table>
+        <thead>
+          <tr><th>#</th><th>Bug</th><th>Caught by</th><th>Failure</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>1</td><td>CRC not chained</td><td>directed test</td><td>I1: the stale frame came back</td></tr>
+          <tr><td>2</td><td>no open marker</td><td>property run, case 13,886</td><td>I1: R [ab, ""] is not a prefix of A [ab, a, ""]</td></tr>
+          <tr><td>3</td><td>recovery leaves the faulty tail in place</td><td>property run, case 1</td><td>the next open fails: synced frame at offset 81 changed</td></tr>
+          <tr><td>4</td><td>flush does not reach storage</td><td>property run, case 1</td><td>I2: R holds 0 records, the last flush covered 1</td></tr>
+          <tr><td>5</td><td>header and first marker under one sync</td><td>property run, case 135</td><td>open after a crash during creation fails: invalid log header</td></tr>
+          <tr><td>6</td><td>no poison after a failed flush</td><td>property run, case 4</td><td>I7: read returned Ok(Some([]))</td></tr>
+        </tbody>
+      </table>
+    </figure>
+    <ol>
+      <li><strong>Identical rewrites must be common.</strong> My first generator drew payloads of 0 to 8 bytes over two symbols. Two payloads matched about one time in forty, and 100,000 cases missed bug 2. The generator now draws 6 of 10 payloads from four fixed ones (empty, <code>a</code>, <code>b</code>, <code>ab</code>), 3 of 10 as 0 to 8 bytes over <code>a</code> and <code>b</code>, and 1 of 10 as up to 64 arbitrary bytes.</li>
+      <li><strong>Random search missed bug 1.</strong> Two 100,000-case runs and 10 minutes of <code>ops</code> passed with the CRC unchained. The open marker shifts every frame of a new run by 25 bytes, so a stale frame lands at another offset than the record of the same index, and the index check rejects it. The CRC is the only defence when an earlier record is exactly 25 bytes longer than its rewrite. The directed test <code>a_stale_frame_with_a_matching_index_is_rejected</code> builds that case.</li>
+    </ol>
+    <h2>The real bug</h2>
+    <p>The first 100,000-case run failed after 93,570 passing cases. proptest shrank it to five steps (Listing 6).</p>
+    <figure>
+      <figcaption><strong>Listing 6:</strong> The minimal counterexample, as <code>DESIGN.md</code> records it.</figcaption>
+      <pre><code>ArmFuse(2, Error); Reopen;
+ArmFuse(2, Crash { outcomes: [Tear(0), Apply], gap: Random(0) }); Open; Reopen
+</code></pre>
+    </figure>
+    <ol>
+      <li>The open that creates the log writes the header, and its sync fails. The header reads back but is not durable.</li>
+      <li>The next open finds the header valid and writes its marker at offset 56.</li>
+      <li>The crash drops the header and keeps the marker: 81 bytes behind an invalid header.</li>
+      <li>An invalid header on storage longer than a header is a hard error, so no open succeeds again.</li>
+    </ol>
+    <p>The fix: an open that finds an existing header syncs it before it writes past it. The regression test <code>open_syncs_a_header_left_by_a_failed_creation</code> crashes the second open at every step in turn. Without the fix it fails at step 2 with <code>cannot open the log: invalid log header</code>.</p>
+    <h2>Limits</h2>
+    <ul>
+      <li>One file, no pruning: the log grows until the disk is full.</li>
+      <li>Every open appends a 25-byte marker.</li>
+      <li>The offset table stays in memory, one 16-byte entry per record.</li>
+      <li>One writer. The flusher is the only thread.</li>
+      <li>Rot is detected, not repaired. With both frontier slots damaged no frontier is left, and <code>open</code> cuts at the damaged frame instead of failing.</li>
+      <li>In the simulator a failed sync keeps its writes pending, and a later sync may persist them. A kernel can drop dirty pages after a failed fsync instead. The log refuses further appends, flushes and reads after any I/O error until it is opened again.</li>
+      <li>Tested on Linux only. No encryption, compression or authentication, and no performance numbers.</li>
+    </ul>
+    <h2>Links</h2>
+    <ul>
+      <li><a href="https://github.com/l5yth/another-block-in-the-wal">l5yth/another-block-in-the-wal</a>: code, tests, fuzz targets and the six seeded bugs as patches.</li>
+      <li><a href="https://github.com/l5yth/another-block-in-the-wal/blob/main/DESIGN.md">DESIGN.md</a>: the reasons for the format, the rejected alternatives, and every finding with its counterexample.</li>
+      <li><a href="https://matter-labs.github.io/zksync-os-server/latest/design/db.html">zksync-os-server database design</a>: the role model, <code>block_replay_wal</code>.</li>
+      <li><a href="https://github.com/facebook/rocksdb/wiki/WAL-Recovery-Modes">RocksDB WAL recovery modes</a>: prior art for the choice at the first fault.</li>
+      <li><a href="https://wiki.postgresql.org/wiki/Fsync_Errors">PostgreSQL wiki: Fsync Errors</a>: what a kernel does after a failed fsync.</li>
+    </ul>
+    <p>Feedback and issues are welcome!</p>
+    <footer>
+      <hr>
+      <img src="./animated-mail-image-0311.gif" alt="Animated Mailboxes">
+      <div><a href="./index.html">Back to /web/COM0</a></div>
+    </footer>
+  </article>
+</body>
+</html>
